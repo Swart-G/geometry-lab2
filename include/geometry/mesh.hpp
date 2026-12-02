@@ -1,5 +1,5 @@
-#ifndef GEOMRTEY_LAB2_MESH_HPP
-#define GEOMRTEY_LAB2_MESH_HPP
+#ifndef GEOMETRY_LAB2_MESH_HPP
+#define GEOMETRY_LAB2_MESH_HPP
 
 #include <unordered_map>
 #include <vector>
@@ -35,4 +35,4 @@ private:
     std::unordered_map<Vec3, std::uint32_t, Vec3Hash> normalIndices;
 };
 
-#endif // GEOMRTEY_LAB2_MESH_HPP
+#endif // GEOMETRY_LAB2_MESH_HPP

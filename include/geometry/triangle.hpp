@@ -1,5 +1,5 @@
-#ifndef GEOMRTEY_LAB2_TRIANGLE_HPP
-#define GEOMRTEY_LAB2_TRIANGLE_HPP
+#ifndef GEOMETRY_LAB2_TRIANGLE_HPP
+#define GEOMETRY_LAB2_TRIANGLE_HPP
 
 #include <array>
 #include <cstdint>
@@ -13,4 +13,4 @@ struct Triangle {
     std::array<Corner, 3> corners;
 };
 
-#endif // GEOMRTEY_LAB2_TRIANGLE_HPP
+#endif // GEOMETRY_LAB2_TRIANGLE_HPP

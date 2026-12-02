@@ -1,5 +1,5 @@
-#ifndef GEOMRTEY_LAB2_VEC3_H
-#define GEOMRTEY_LAB2_VEC3_H
+#ifndef GEOMETRY_LAB2_VEC3_H
+#define GEOMETRY_LAB2_VEC3_H
 #include <cstddef>
 
 struct Vec3 {
@@ -25,4 +25,4 @@ struct Vec3Hash {
     std::size_t operator()(const Vec3 &vertex) const;
 };
 
-#endif // GEOMRTEY_LAB2_VEC3_H
+#endif // GEOMETRY_LAB2_VEC3_H
