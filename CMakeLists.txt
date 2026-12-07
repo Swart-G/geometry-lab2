@@ -4,7 +4,11 @@ project(geometry_lab2 LANGUAGES CXX)
 
 add_executable(geometry_lab2
         src/math/Vec3.cpp
+        src/math/Mat4.cpp
+
         src/geometry/mesh.cpp
+
+        src/main.cpp
 )
 
 target_compile_features(geometry_lab2 PRIVATE cxx_std_20)
