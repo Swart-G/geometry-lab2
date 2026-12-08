@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <numbers>
 
 Vec4 Mat4::operator*(const Vec4& v) const {
     Vec4 result;
@@ -57,11 +58,13 @@ Mat4 Mat4::unit() {
     };
 }
 
-Mat4 Mat4::rotationY(const float angleRadius) {
+Mat4 Mat4::rotationY(const float angleDegrees) {
+    const float angleRadians = angleDegrees * std::numbers::pi_v<float> / 180.0f;
+
     return Mat4{
-        .a1 = cosf(angleRadius), .a3 = sinf(angleRadius),
+        .a1 = cosf(angleRadians), .a3 = sinf(angleRadians),
         .b2 = 1.0f,
-        .c1 = -sinf(angleRadius), .c3 = cosf(angleRadius),
+        .c1 = -sinf(angleRadians), .c3 = cosf(angleRadians),
         .d4 = 1.0f
     };
 }
@@ -80,8 +83,11 @@ Mat4 Mat4::lookAt(const Vec3& camera, const Vec3& object, const Vec3& up) {
     };
 }
 
-Mat4 Mat4::perspective(float fovYRadius, float aspectRatio, float nearPlane, float farPlane) {
-    const float f = 1.0f / std::tan(fovYRadius / 2.0f);
+Mat4 Mat4::perspective(float fovYDegrees, float aspectRatio, float nearPlane, float farPlane) {
+    const float halfFovRadians =
+    fovYDegrees * std::numbers::pi_v<float> / 360.0f;
+
+    const float f = 1.0f / std::tan(halfFovRadians);
 
     return Mat4{
         .a1 = f / aspectRatio,

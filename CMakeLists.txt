@@ -8,6 +8,8 @@ add_executable(geometry_lab2
 
         src/geometry/mesh.cpp
 
+        src/render/Canvas.cpp
+
         src/main.cpp
 )
 
