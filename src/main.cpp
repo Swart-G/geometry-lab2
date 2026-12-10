@@ -95,7 +95,7 @@ int main() {
         }
 
 
-        const Mat4 model = Mat4::rotationY(angle);
+        const Mat4 model = Mat4::rotationXYZ(angle, angle, angle);
 
         const Mat4 mvp = projection * view * model;
 
@@ -116,7 +116,7 @@ int main() {
 
         canvas.clear();
 
-        angle += 1.0f;
+        angle += 0.5f;
         if (angle >= 360.0f) {
             angle -= 360.0f;
         }

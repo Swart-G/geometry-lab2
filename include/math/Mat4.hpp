@@ -14,7 +14,7 @@ struct Mat4 {
     Mat4 operator*(const Mat4& secondM) const;
 
     static Mat4 unit();
-    static Mat4 rotationY(float angleDegrees);
+    static Mat4 rotationXYZ(float xDegrees, float yDegrees, float zDegrees);
     static Mat4 lookAt(const Vec3& camera, const Vec3& object, const Vec3& up);
     static Mat4 perspective(float fovYDegrees, float aspectRatio, float nearPlane, float farPlane);
 };

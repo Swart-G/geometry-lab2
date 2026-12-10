@@ -58,15 +58,35 @@ Mat4 Mat4::unit() {
     };
 }
 
-Mat4 Mat4::rotationY(const float angleDegrees) {
-    const float angleRadians = angleDegrees * std::numbers::pi_v<float> / 180.0f;
+Mat4 Mat4::rotationXYZ(float xDegrees, float yDegrees, float zDegrees) {
+    constexpr float degreesToRadians = std::numbers::pi_v<float> / 180.0f;
 
-    return Mat4{
-        .a1 = cosf(angleRadians), .a3 = sinf(angleRadians),
-        .b2 = 1.0f,
-        .c1 = -sinf(angleRadians), .c3 = cosf(angleRadians),
+    const float x = xDegrees * degreesToRadians;
+    const float y = yDegrees * degreesToRadians;
+    const float z = zDegrees * degreesToRadians;
+
+    const Mat4 rx{
+        .a1 = 1.0f,
+        .b2 = std::cos(x), .b3 = -std::sin(x),
+        .c2 = std::sin(x), .c3 =  std::cos(x),
         .d4 = 1.0f
     };
+
+    const Mat4 ry{
+        .a1 =  std::cos(y), .a3 = std::sin(y),
+        .b2 = 1.0f,
+        .c1 = -std::sin(y), .c3 = std::cos(y),
+        .d4 = 1.0f
+    };
+
+    const Mat4 rz{
+        .a1 = std::cos(z), .a2 = -std::sin(z),
+        .b1 = std::sin(z), .b2 =  std::cos(z),
+        .c3 = 1.0f,
+        .d4 = 1.0f
+    };
+
+    return rz * ry * rx;
 }
 
 Mat4 Mat4::lookAt(const Vec3& camera, const Vec3& object, const Vec3& up) {
