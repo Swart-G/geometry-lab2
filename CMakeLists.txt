@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 4.4)
 
+
 project(geometry_lab2 LANGUAGES CXX)
 
 add_executable(geometry_lab2
@@ -9,11 +10,19 @@ add_executable(geometry_lab2
         src/geometry/mesh.cpp
 
         src/render/Canvas.cpp
+        src/render/VulkanPresenter.cpp
 
         src/main.cpp
 )
 
 target_compile_features(geometry_lab2 PRIVATE cxx_std_20)
+
+find_package(glfw3 REQUIRED)
+find_package(Vulkan REQUIRED)
+target_link_libraries(geometry_lab2 PRIVATE
+        glfw
+        Vulkan::Vulkan
+)
 
 target_include_directories(geometry_lab2 PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include

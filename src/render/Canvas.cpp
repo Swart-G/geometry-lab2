@@ -10,18 +10,18 @@ Canvas::Canvas(const int width, const int height) {
     _height = height;
 
     for (int i = 0; i < _width * _height; i++) {
-        pixels.push_back(' ');
+        pixels.push_back(PixelColor{0, 0, 0, 0});
     }
 }
 
-void Canvas::clear(const char background) {
+void Canvas::clear(const PixelColor background) {
     for (int i = 0; i < _width * _height; i++) {
         pixels[i] = background;
     }
 }
 
-void Canvas::setPixel(const PixelPoint point, const char symbol) {
-    pixels[point.x + point.y * _width] = symbol;
+void Canvas::setPixel(const PixelPoint point, const PixelColor pixel) {
+    pixels[point.x + point.y * _width] = pixel;
 }
 
 std::vector<PixelPoint> Canvas::rasterizeLine(const PixelPoint start, const PixelPoint end) {
@@ -59,18 +59,19 @@ std::vector<PixelPoint> Canvas::rasterizeLine(const PixelPoint start, const Pixe
     return linePixels;
 }
 
-void Canvas::drawLine(const PixelPoint start, const PixelPoint end, const char symbol) {
+void Canvas::drawLine(const PixelPoint start, const PixelPoint end, const PixelColor pixel) {
     std::vector<PixelPoint> linePixels = rasterizeLine(start, end);
 
     for (PixelPoint& linePixel : linePixels) {
-        pixels[linePixel.x + linePixel.y * _width] = symbol;
+        setPixel(linePixel, pixel);
     }
 }
 
 void Canvas::print() const {
     for (int y = 0; y < _height; y++) {
         for (int x = 0; x < _width; x++) {
-            std::cout << pixels[x + y * _width];
+            const PixelColor& pixel = pixels[y * _width + x];
+            std::cout << (pixel.a == 0 ? ' ' : '*');
         }
         std::cout << std::endl;
     }
@@ -97,7 +98,7 @@ int Canvas::getWidth() const {
     return _width;
 }
 
-void Canvas::savePGM(const std::string& fileName) {
+void Canvas::savePGM(const std::string& fileName) const {
     std::ofstream out(fileName);
     if (!out) {
         throw std::runtime_error("Cannot open file for writing: " + fileName);
@@ -107,9 +108,13 @@ void Canvas::savePGM(const std::string& fileName) {
 
     for (int y = 0; y < _height; y++) {
         for (int x = 0; x < _width; x++) {
-            const char pixel = pixels[x + y * _width];
-            out << (pixel == ' ' ? 0 : 255) << ' ';
+            const PixelColor& pixel = pixels[y * _width + x];
+            out << static_cast<int>(pixel.r) << ' ';
         }
         out << '\n';
     }
+}
+
+std::span<const PixelColor> Canvas::pixelsView() const {
+    return pixels;
 }
