@@ -13,6 +13,9 @@ add_executable(geometry_lab2
         src/render/VulkanPresenter.cpp
 
         src/main.cpp
+        include/render/ScreenVertex.hpp
+        include/render/Renderer.hpp
+        src/render/Renderer.cpp
 )
 
 target_compile_features(geometry_lab2 PRIVATE cxx_std_20)

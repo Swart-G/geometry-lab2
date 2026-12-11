@@ -61,6 +61,10 @@ Vec3 Mesh::getNormal(const std::uint32_t normalIndex) const {
     return normals.at(normalIndex);
 }
 
+Triangle Mesh::getTriangle(const std::uint32_t triangleIndex) const {
+    return triangles.at(triangleIndex);
+}
+
 std::size_t Mesh::getVertexCount() const {
     return vertices.size();
 }

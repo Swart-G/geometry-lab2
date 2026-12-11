@@ -17,6 +17,7 @@ public:
 
     Vec3 getVertex(std::uint32_t vertexIndex) const;
     Vec3 getNormal(std::uint32_t normalIndex) const;
+    Triangle getTriangle(std::uint32_t triangleIndex) const;
 
     std::size_t getVertexCount() const;
     std::size_t getNormalCount() const;

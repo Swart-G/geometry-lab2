@@ -6,8 +6,6 @@
 #include <vector>
 #include <cstdint>
 
-#include "math/Mat4.hpp"
-
 struct PixelPoint {
     int x, y;
 };
@@ -17,11 +15,6 @@ struct PixelColor {
     std::uint8_t g;
     std::uint8_t b;
     std::uint8_t a = 255;
-};
-
-struct Edge {
-    int start;
-    int end;
 };
 
 class Canvas {
@@ -35,8 +28,6 @@ public:
 
     void print() const;
     void savePGM(const std::string& fileName) const;
-
-    PixelPoint pointToScreen(const Vec3& vertex, const Mat4& matrix) const;
 
     int getWidth() const;
     int getHeight() const;

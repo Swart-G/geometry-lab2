@@ -6,30 +6,31 @@
 #include "math/Mat4.hpp"
 #include "render/Canvas.hpp"
 #include "render/VulkanPresenter.hpp"
+#include "render/Renderer.hpp"
+#include "geometry/triangle.hpp"
 
 int main() {
-
     VulkanPresenter presenter(500, 500, "Тест");
     const VkExtent2D extent = presenter.framebufferExtent();
 
     Mesh mesh;
-    std::vector<uint32_t> vertexIndices;
-
     Canvas canvas(
         static_cast<int>(extent.width),
         static_cast<int>(extent.height)
     );
+    Renderer renderer(canvas);
 
     const std::array<Vec3, 8> points{{
         {-1, -1,  1},
         { 1, -1,  1},
         { 1,  1,  1},
-        {-1,  2,  1},
+        {-1,  1,  1},
         {-1, -1, -1},
         { 1, -1, -1},
         { 1,  1, -1},
         {-1,  1, -1},
     }};
+    std::vector<uint32_t> vertexIndices;
     for (Vec3 i : points) {
         vertexIndices.push_back(mesh.addVertex(i));
     }
@@ -43,34 +44,23 @@ int main() {
     {0, 4, 5, 1}, // Y-
     }};
 
-    const std::array<Edge, 12> edges{{
-        {0, 1}, {1, 2}, {2, 3}, {3, 0},
-        {4, 5}, {5, 6}, {6, 7}, {7, 4},
-        {0, 4}, {1, 5}, {2, 6}, {3, 7},
-    }};
 
-    for (std::array<std::size_t, 4> face : faces) {
+    for (const auto& face: faces) {
         Triangle t0({
             Corner(face[0], 0),
             Corner(face[1], 0),
             Corner(face[2], 0),
         });
-
         Triangle t1({
             Corner(face[0], 1),
             Corner(face[2], 2),
             Corner(face[3], 2),
         });
 
+
         mesh.addTriangle(t0);
         mesh.addTriangle(t1);
     }
-
-    std::cout << "Количество точек: " << mesh.getVertexCount() << std::endl;
-    std::cout << "Количество треугольников: " << mesh.getTriangleCount() <<  std::endl;
-    std::cout << "Количество нормалей: " << mesh.getNormalCount() << std::endl;
-
-
 
 
     const Mat4 view = Mat4::lookAt(
@@ -86,7 +76,6 @@ int main() {
         10.0f
     );
 
-
     float angle = 0.0f;
     while (true) {
         presenter.pollEvents();
@@ -94,21 +83,14 @@ int main() {
             break;
         }
 
-
         const Mat4 model = Mat4::rotationXYZ(angle, angle, angle);
 
-        const Mat4 mvp = projection * view * model;
-
-        std::array<PixelPoint, 8> screenPoints{};
-
-        for (std::size_t i = 0; i < points.size(); ++i)
-        {
-            screenPoints[i] = canvas.pointToScreen(points[i], mvp);
-        }
-        for (const Edge& edge : edges)
-        {
-            canvas.drawLine(screenPoints[edge.start], screenPoints[edge.end]);
-        }
+        renderer.drawWireFrame(
+            mesh,
+            model,
+            view,
+            projection
+        );
 
         if (!presenter.present(canvas)) {
             return 1;

@@ -21,7 +21,13 @@ void Canvas::clear(const PixelColor background) {
 }
 
 void Canvas::setPixel(const PixelPoint point, const PixelColor pixel) {
-    pixels[point.x + point.y * _width] = pixel;
+    if (point.x < 0 || point.x >= _width ||
+        point.y < 0 || point.y >= _height) {
+        return;
+    }
+
+    const auto index = static_cast<int>(point.y * _width + point.x);
+    pixels[index] = pixel;
 }
 
 std::vector<PixelPoint> Canvas::rasterizeLine(const PixelPoint start, const PixelPoint end) {
@@ -75,19 +81,6 @@ void Canvas::print() const {
         }
         std::cout << std::endl;
     }
-}
-
-PixelPoint Canvas::pointToScreen(const Vec3& vertex, const Mat4& matrixProjection) const {
-    const Vec4 point{vertex.x, vertex.y, vertex.z, 1.0f};
-    const Vec4 clip = matrixProjection * point;
-
-    const float ndcX = clip.x / clip.w;
-    const float ndcY = clip.y / clip.w;
-
-    const int pixelX = std::lround((ndcX + 1.0f) * 0.5f * (_width - 1));
-    const int pixelY = std::lround((1.0f - ndcY) * 0.5f * (_height - 1));
-
-    return PixelPoint{.x = pixelX, .y = pixelY};
 }
 
 int Canvas::getHeight() const {
