@@ -46,6 +46,10 @@ bool VulkanPresenter::shouldClose() const {
     return glfwWindowShouldClose(window) == GLFW_TRUE;
 }
 
+bool VulkanPresenter::isKeyDown(int key) const {
+    return glfwGetKey(window, key) == GLFW_PRESS;
+}
+
 void VulkanPresenter::createInstance() {
     uint32_t extensionCount = 0;
     const char** extensions =

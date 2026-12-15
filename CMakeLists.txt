@@ -13,8 +13,10 @@ add_executable(geometry_lab2
         src/render/VulkanPresenter.cpp
         src/render/Renderer.cpp
         src/render/TriangleRasterizer.cpp
+        src/render/DepthBuffer.cpp
 
         src/main.cpp
+        include/render/ClipVertex.hpp
 )
 
 target_compile_features(geometry_lab2 PRIVATE cxx_std_20)

@@ -3,6 +3,7 @@
 
 #include "render/TriangleRasterizer.hpp"
 #include "render/Canvas.hpp"
+#include "render/DepthBuffer.hpp"
 
 float TriangleRasterizer::signedArea2(
         const ScreenVertex& a,
@@ -90,7 +91,8 @@ void TriangleRasterizer::fillTriangle(Canvas &canvas,
     const ScreenVertex &a,
     const ScreenVertex &b,
     const ScreenVertex &c,
-    PixelColor color) {
+    PixelColor color,
+    DepthBuffer* depthBuffer) {
     const float area = signedArea2(a, b, c);
     if (area == 0.0f) {
         return;
@@ -112,11 +114,29 @@ void TriangleRasterizer::fillTriangle(Canvas &canvas,
                 0.0f
             };
 
-            if (passesEdgeTest(a, secondVertex, sample) &&
-                passesEdgeTest(secondVertex, thirdVertex, sample) &&
-                passesEdgeTest(thirdVertex, a, sample)) {
-                canvas.setPixel({x, y}, color);
+            if (!passesEdgeTest(a, secondVertex, sample) ||
+                !passesEdgeTest(secondVertex, thirdVertex, sample) ||
+                !passesEdgeTest(thirdVertex, a, sample)) {
+                continue;
             }
+
+            const PixelPoint point(x, y);
+            if (depthBuffer != nullptr) {
+                const std::optional<Barycentric> weights = barycentric(a, b, c, sample);
+
+                if (!weights) {
+                    continue;
+                }
+
+                const float depth = weights->a * a.depth +
+                                    weights->b * b.depth +
+                                    weights->c * c.depth;
+                if (!depthBuffer->testAndSet(point, depth)) {
+                    continue;
+                }
+            }
+
+            canvas.setPixel(point, color);
         }
     }
 }

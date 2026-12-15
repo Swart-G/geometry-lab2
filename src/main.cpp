@@ -1,6 +1,7 @@
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+
 #include <cmath>
-#include <iostream>
-#include <thread>
 
 #include "geometry/mesh.hpp"
 #include "geometry/triangle.hpp"
@@ -10,7 +11,6 @@
 #include "render/Canvas.hpp"
 #include "render/VulkanPresenter.hpp"
 #include "render/Renderer.hpp"
-#include "render/TriangleRasterizer.hpp"
 
 int main() {
     VulkanPresenter presenter(500, 500, "Тест");
@@ -38,12 +38,12 @@ int main() {
         vertexIndices.push_back(mesh.addVertex(i));
     }
 
-    const std::array<std::array<std::size_t, 4>, 6> faces{{
+    const std::array<std::array<std::size_t, 4>, 5> faces{{
     {0, 1, 2, 3}, // Z+
     {4, 7, 6, 5}, // Z-
     {0, 3, 7, 4}, // X-
     {1, 5, 6, 2}, // X+
-    {3, 2, 6, 7}, // Y+
+    // {3, 2, 6, 7}, // Y+
     {0, 4, 5, 1}, // Y-
     }};
 
@@ -79,6 +79,13 @@ int main() {
         10.0f
     );
 
+    enum class RenderMode {
+        WireFrame,
+        SolidWithCulling,
+        SolidTwoSided,
+    };
+    RenderMode mode = RenderMode::SolidWithCulling;
+
     float angle = 0.0f;
     while (true) {
         presenter.pollEvents();
@@ -86,16 +93,22 @@ int main() {
             break;
         }
 
-        const Mat4 model = Mat4::rotationXYZ(angle, angle, angle);
+        if (presenter.isKeyDown(GLFW_KEY_1)) {
+            mode = RenderMode::WireFrame;
+        } else if (presenter.isKeyDown(GLFW_KEY_2)) {
+            mode = RenderMode::SolidWithCulling;
+        } else if (presenter.isKeyDown(GLFW_KEY_3)) {
+            mode = RenderMode::SolidTwoSided;
+        }
 
-        // renderer.drawWireFrame(
-        //     mesh,
-        //     model,
-        //     view,
-        //     projection
-        // );
-
-        renderer.drawSolid(mesh, model, view, projection);
+        const Mat4 model = Mat4::rotationXYZ(0.0f, angle, 0.0f);
+        if (mode == RenderMode::WireFrame) {
+            renderer.drawWireFrame(mesh, model, view, projection);
+        } else {
+            renderer.clearDepth();
+            const bool cullBackFace = (mode == RenderMode::SolidWithCulling);
+            renderer.drawSolid(mesh, model, view, projection, cullBackFace);
+        }
 
         if (!presenter.present(canvas)) {
             return 1;
@@ -103,7 +116,7 @@ int main() {
 
         canvas.clear();
 
-        angle += 0.5f;
+        angle += 1.0f;
         if (angle >= 360.0f) {
             angle -= 360.0f;
         }

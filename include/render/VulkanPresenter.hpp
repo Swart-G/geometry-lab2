@@ -22,6 +22,7 @@ public:
 
     static void pollEvents();
     bool shouldClose() const;
+    bool isKeyDown(int key) const;
 
     bool present(const Canvas& canvas) const;
 

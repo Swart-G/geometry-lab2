@@ -6,6 +6,7 @@
 #include "render/ScreenVertex.hpp"
 
 class Canvas;
+class DepthBuffer;
 struct PixelColor;
 
 class TriangleRasterizer {
@@ -40,7 +41,8 @@ public:
         Canvas& canvas, const ScreenVertex& a,
         const ScreenVertex& b,
         const ScreenVertex& c,
-        PixelColor color);
+        PixelColor color,
+        DepthBuffer* depthBuffer = nullptr);
 
 };
 
