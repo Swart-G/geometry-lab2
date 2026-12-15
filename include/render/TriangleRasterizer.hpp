@@ -3,6 +3,7 @@
 
 #include <optional>
 #include <array>
+#include <functional>
 
 #include "render/ScreenVertex.hpp"
 #include "render/Color.hpp"
@@ -16,6 +17,8 @@ public:
     struct Barycentric {
         float a, b, c;
     };
+
+    using PixelShader = std::function<PixelColor(const Barycentric&)>;
 
     struct BoundingBox {
         int minX, minY;
@@ -52,11 +55,16 @@ public:
         const std::array<Color, 3>& vertexColors,
         DepthBuffer* depthBuffer = nullptr);
 
+    static void fillTriangleShaded(
+        Canvas& canvas, const ScreenVertex& a,
+        const ScreenVertex& b, const ScreenVertex& c,
+        const PixelShader& shader, DepthBuffer* depthBuffer = nullptr);
+
 private:
     static void fillTriangleImpl(
         Canvas& canvas, const ScreenVertex& a,
         const ScreenVertex& b, const ScreenVertex& c,
-        PixelColor color, const std::array<Color, 3>* vertexColors,
+        PixelColor color, const PixelShader* shader,
         DepthBuffer* depthBuffer);
 };
 

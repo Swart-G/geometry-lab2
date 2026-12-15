@@ -23,18 +23,50 @@ namespace {
             p.z <= p.w;
     }
 
-    Color shadeNormal(const Vec3& localNormal, const Mat4& model,
-                      const Material& material, const DirectionalLight& light,
-                      float ambientIntensity) {
+    Vec3 transformNormal(const Vec3& localNormal, const Mat4& model) {
         const Vec4 transformedNormal =
             model * Vec4{localNormal.x, localNormal.y, localNormal.z, 0.0f};
-        const Vec3 worldNormal =
-            Vec3{transformedNormal.x, transformedNormal.y, transformedNormal.z}.normalized();
+        return Vec3{transformedNormal.x, transformedNormal.y, transformedNormal.z}.normalized();
+    }
 
+    Color shadeNormal(const Vec3& worldNormal, const Material& material,
+                      const DirectionalLight& light, float ambientIntensity) {
         const float lambert = std::max(0.0f, worldNormal.dot(light.directionToLight));
         const Color ambient = material.baseColor * ambientIntensity;
         const Color diffuse = (material.baseColor * light.color) * (lambert * light.intensity);
         return ambient + diffuse;
+    }
+
+    Color shadeBlinnPhong(const Vec3& worldNormal, const Vec3& worldPosition,
+                          const Vec3& cameraPosition, const Material& material,
+                          const DirectionalLight& light, float ambientIntensity) {
+        const Color base = shadeNormal(worldNormal, material, light, ambientIntensity);
+        if (worldNormal.dot(light.directionToLight) <= 0.0f) {
+            return base;
+        }
+
+        const Vec3 toCamera = cameraPosition - worldPosition;
+        const float viewLength = toCamera.length();
+        if (!std::isfinite(viewLength) || viewLength <= 0.0f) {
+            return base;
+        }
+
+        const Vec3 viewDirection = toCamera / viewLength;
+        if (worldNormal.dot(viewDirection) <= 0.0f) {
+            return base;
+        }
+
+        const Vec3 halfSum = light.directionToLight + viewDirection;
+        const float halfLength = halfSum.length();
+        if (!std::isfinite(halfLength) || halfLength <= 0.0f) {
+            return base;
+        }
+
+        const Vec3 halfDirection = halfSum / halfLength;
+        const float alignment = std::clamp(worldNormal.dot(halfDirection), 0.0f, 1.0f);
+        const float specular = std::pow(alignment, material.shininess) *
+                               material.specularStrength * light.intensity;
+        return base + light.color * specular;
     }
 
     enum class ClipPlane {
@@ -81,7 +113,10 @@ namespace {
 
         const float factor = static_cast<float>(t);
         const Color color = insideVertex.color * (1.0f - factor) + outsideVertex.color * factor;
-        return {position, color};
+        const Vec3 normal = insideVertex.normal * (1.0f - factor) + outsideVertex.normal * factor;
+        const Vec3 worldPosition = insideVertex.worldPosition * (1.0f - factor) +
+                                   outsideVertex.worldPosition * factor;
+        return {position, color, normal, worldPosition};
     }
 
     std::vector<ClipVertex> clipAgainstPlane(std::span<const ClipVertex> polygon, ClipPlane plane) {
@@ -181,14 +216,23 @@ void Renderer::drawWireFrame(const Mesh &mesh, const Mat4 &model, const Mat4 &vi
 }
 
 void Renderer::drawSolid(const Mesh& mesh, const Mat4& model, const Mat4& view, const Mat4& projection,
-                         bool cullBackFaces, Shading shading) {
+                         bool cullBackFaces, Shading shading,
+                         std::optional<Vec3> cameraPosition) {
     const bool gouraud = shading == Shading::Gouraud;
+    const bool phong = shading == Shading::Phong;
+    const bool withSpecular = phong && cameraPosition.has_value();
     const Mat4& mvp = projection * view * model;
 
     std::vector<ClipVertex> clipVertices;
     clipVertices.reserve(mesh.getVertexCount());
     for (std::size_t i = 0; i < mesh.getVertexCount(); i++) {
-        clipVertices.push_back(toClipSpace(mesh.getVertex(i), mvp));
+        const Vec3 localPosition = mesh.getVertex(i);
+        ClipVertex vertex = toClipSpace(localPosition, mvp);
+        if (withSpecular) {
+            const Vec4 world = model * Vec4{localPosition.x, localPosition.y, localPosition.z, 1.0f};
+            vertex.worldPosition = {world.x, world.y, world.z};
+        }
+        clipVertices.push_back(vertex);
     }
 
     std::array<Material, 6> materials{{
@@ -215,9 +259,11 @@ void Renderer::drawSolid(const Mesh& mesh, const Mat4& model, const Mat4& view, 
         for (std::size_t j = 0; j < input.size(); ++j) {
             const Corner& corner = triangle.corners[j];
             input[j] = clipVertices[corner.vertexIndex];
-            if (gouraud) {
-                input[j].color = shadeNormal(mesh.getNormal(corner.normalIndex),
-                                             model, material, light, ambientIntensity);
+            if (gouraud || phong) {
+                input[j].normal = transformNormal(mesh.getNormal(corner.normalIndex), model);
+                if (gouraud) {
+                    input[j].color = shadeNormal(input[j].normal, material, light, ambientIntensity);
+                }
             }
         }
 
@@ -247,10 +293,10 @@ void Renderer::drawSolid(const Mesh& mesh, const Mat4& model, const Mat4& view, 
             screenVertices.push_back(clipToScreen(vertex));
         }
 
-        const PixelColor color = gouraud
-            ? PixelColor{}
-            : shadeNormal(mesh.getNormal(normalIndex), model, material, light,
-                          ambientIntensity).toPixelColor();
+        const Vec3 faceNormal = gouraud ? Vec3{} : transformNormal(mesh.getNormal(normalIndex), model);
+        const PixelColor color = shading == Shading::Flat
+            ? shadeNormal(faceNormal, material, light, ambientIntensity).toPixelColor()
+            : PixelColor{};
 
         const ScreenVertex& a = screenVertices[0];
         for (std::size_t j = 1; j + 1 < screenVertices.size(); ++j) {
@@ -266,6 +312,29 @@ void Renderer::drawSolid(const Mesh& mesh, const Mat4& model, const Mat4& view, 
                     polygon[0].color, polygon[j].color, polygon[j + 1].color
                 };
                 TriangleRasterizer::fillTriangleInterpolated(canvas, a, b, c, colors, &depthBuffer);
+            } else if (phong) {
+                const Vec3& normalA = polygon[0].normal;
+                const Vec3& normalB = polygon[j].normal;
+                const Vec3& normalC = polygon[j + 1].normal;
+                TriangleRasterizer::fillTriangleShaded(canvas, a, b, c,
+                    [&](const TriangleRasterizer::Barycentric& weights) {
+                        const Vec3 normal = normalA * weights.a +
+                                            normalB * weights.b +
+                                            normalC * weights.c;
+                        const float length = normal.length();
+                        const Vec3 unitNormal = std::isfinite(length) && length > 0.0f
+                            ? normal / length
+                            : faceNormal;
+                        if (!withSpecular) {
+                            return shadeNormal(unitNormal, material, light, ambientIntensity).toPixelColor();
+                        }
+
+                        const Vec3 worldPosition = polygon[0].worldPosition * weights.a +
+                                                   polygon[j].worldPosition * weights.b +
+                                                   polygon[j + 1].worldPosition * weights.c;
+                        return shadeBlinnPhong(unitNormal, worldPosition, *cameraPosition,
+                                               material, light, ambientIntensity).toPixelColor();
+                    }, &depthBuffer);
             } else {
                 TriangleRasterizer::fillTriangle(canvas, a, b, c, color, &depthBuffer);
             }

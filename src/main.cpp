@@ -67,8 +67,9 @@ int main() {
 
     mesh.generateSmoothNormals();
 
+    const Vec3 cameraPosition{3.0f, 3.0f, -5.0f};
     const Mat4 view = Mat4::lookAt(
-        Vec3(3, 3, -5),
+        cameraPosition,
         Vec3(0, 0, 0),
         Vec3(0, 1, 0)
     );
@@ -84,7 +85,8 @@ int main() {
         WireFrame,
         SolidWithCulling,
         SolidTwoSided,
-        SolidGouraud
+        SolidGouraud,
+        SolidPhong
     };
     RenderMode mode = RenderMode::SolidWithCulling;
 
@@ -103,6 +105,8 @@ int main() {
             mode = RenderMode::SolidTwoSided;
         } else if (presenter.isKeyDown(GLFW_KEY_4)) {
             mode = RenderMode::SolidGouraud;
+        } else if (presenter.isKeyDown(GLFW_KEY_5)) {
+            mode = RenderMode::SolidPhong;
         }
 
         const Mat4 model = Mat4::rotationXYZ(0.0f, angle, 0.0f);
@@ -111,10 +115,13 @@ int main() {
         } else {
             renderer.clearDepth();
             const bool cullBackFace = mode != RenderMode::SolidTwoSided;
-            const Shading shading = mode == RenderMode::SolidGouraud
-                ? Shading::Gouraud
-                : Shading::Flat;
-            renderer.drawSolid(mesh, model, view, projection, cullBackFace, shading);
+            Shading shading = Shading::Flat;
+            if (mode == RenderMode::SolidGouraud) {
+                shading = Shading::Gouraud;
+            } else if (mode == RenderMode::SolidPhong) {
+                shading = Shading::Phong;
+            }
+            renderer.drawSolid(mesh, model, view, projection, cullBackFace, shading, cameraPosition);
         }
 
         if (!presenter.present(canvas)) {

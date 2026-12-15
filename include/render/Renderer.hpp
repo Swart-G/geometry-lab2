@@ -10,7 +10,7 @@
 #include "render/DepthBuffer.hpp"
 #include "render/ClipVertex.hpp"
 
-enum class Shading { Flat, Gouraud };
+enum class Shading { Flat, Gouraud, Phong };
 
 class Renderer {
 public:
@@ -27,7 +27,8 @@ public:
 
     void drawSolid(const Mesh& mesh, const Mat4& model,
     const Mat4& view, const Mat4& projection,
-    bool cullBackFaces = true, Shading shading = Shading::Flat);
+    bool cullBackFaces = true, Shading shading = Shading::Flat,
+    std::optional<Vec3> cameraPosition = std::nullopt);
 
     std::optional<ScreenVertex> projectionVertex(
         const Vec3& vertex,

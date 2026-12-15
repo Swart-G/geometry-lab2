@@ -95,12 +95,23 @@ void TriangleRasterizer::fillTriangle(Canvas& canvas, const ScreenVertex& a, con
 void TriangleRasterizer::fillTriangleInterpolated(Canvas& canvas, const ScreenVertex& a, const ScreenVertex& b,
                                                   const ScreenVertex& c, const std::array<Color, 3>& vertexColors,
                                                   DepthBuffer* depthBuffer) {
-    fillTriangleImpl(canvas, a, b, c, PixelColor{}, &vertexColors, depthBuffer);
+    fillTriangleShaded(canvas, a, b, c, [&vertexColors](const Barycentric& weights) {
+        const Color color = vertexColors[0] * weights.a +
+                            vertexColors[1] * weights.b +
+                            vertexColors[2] * weights.c;
+        return color.toPixelColor();
+    }, depthBuffer);
+}
+
+void TriangleRasterizer::fillTriangleShaded(Canvas& canvas,
+    const ScreenVertex& a, const ScreenVertex& b, const ScreenVertex& c,
+    const PixelShader& shader, DepthBuffer* depthBuffer) {
+    fillTriangleImpl(canvas, a, b, c, PixelColor{}, &shader, depthBuffer);
 }
 
 void TriangleRasterizer::fillTriangleImpl(Canvas& canvas, const ScreenVertex& a, const ScreenVertex& b,
                                           const ScreenVertex& c, PixelColor color,
-                                          const std::array<Color, 3>* vertexColors, DepthBuffer* depthBuffer) {
+                                          const PixelShader* shader, DepthBuffer* depthBuffer) {
     const float area = signedArea2(a, b, c);
     if (area == 0.0f)
     {
@@ -129,7 +140,7 @@ void TriangleRasterizer::fillTriangleImpl(Canvas& canvas, const ScreenVertex& a,
             const PixelPoint point(x, y);
             PixelColor pixelColor = color;
 
-            if (depthBuffer != nullptr || vertexColors != nullptr)
+            if (depthBuffer != nullptr || shader != nullptr)
             {
                 const std::optional<Barycentric> weights = barycentric(a, b, c, sample);
                 if (!weights)
@@ -137,8 +148,8 @@ void TriangleRasterizer::fillTriangleImpl(Canvas& canvas, const ScreenVertex& a,
                     continue;
                 }
 
-                Barycentric colorWeights = *weights;
-                if (vertexColors != nullptr) {
+                Barycentric attributeWeights = *weights;
+                if (shader != nullptr) {
                     const float weightedA = weights->a * a.inverseW;
                     const float weightedB = weights->b * b.inverseW;
                     const float weightedC = weights->c * c.inverseW;
@@ -147,7 +158,7 @@ void TriangleRasterizer::fillTriangleImpl(Canvas& canvas, const ScreenVertex& a,
                         continue;
                     }
 
-                    colorWeights = {weightedA / sum, weightedB / sum, weightedC / sum};
+                    attributeWeights = {weightedA / sum, weightedB / sum, weightedC / sum};
                 }
 
                 if (depthBuffer != nullptr)
@@ -159,13 +170,8 @@ void TriangleRasterizer::fillTriangleImpl(Canvas& canvas, const ScreenVertex& a,
                     }
                 }
 
-                if (vertexColors != nullptr)
-                {
-                    const std::array<Color, 3>& colors = *vertexColors;
-                    const Color interpolated = colors[0] * colorWeights.a +
-                           colors[1] * colorWeights.b +
-                           colors[2] * colorWeights.c;
-                    pixelColor = interpolated.toPixelColor();
+                if (shader != nullptr) {
+                    pixelColor = (*shader)(attributeWeights);
                 }
             }
             canvas.setPixel(point, pixelColor);
