@@ -1,6 +1,9 @@
 #include "render/Renderer.hpp"
+#include "render/TriangleRasterizer.hpp"
 
 #include <cmath>
+#include <array>
+#include <vector>
 
 Renderer::Renderer(Canvas& canvas) : canvas(canvas) {
 }
@@ -68,5 +71,40 @@ void Renderer::drawWireFrame(const Mesh& mesh, const Mat4 &model, const Mat4 &vi
                 );
             }
         }
+    }
+}
+
+void Renderer::drawSolid(const Mesh &mesh, const Mat4 &model, const Mat4 &view, const Mat4 &projection) {
+    const Mat4& mvp = projection * view * model;
+
+    std::vector<std::optional<ScreenVertex>> projected;
+    projected.reserve(mesh.getVertexCount());
+    for (std::size_t i = 0; i < mesh.getVertexCount(); i++) {
+        projected.push_back(projectionVertex(mesh.getVertex(i), mvp));
+    }
+
+    const std::array<PixelColor, 6> colors{{
+        {226, 94, 78}, {67, 151, 221},
+        {190, 118, 212}, {66, 190, 139},
+        {245, 196, 84}, {206, 126, 91}
+    }};
+
+    for (std::size_t i = 0; i < mesh.getTriangleCount(); i++) {
+        const Triangle triangle = mesh.getTriangle(i);
+        const std::optional<ScreenVertex>& a = projected[triangle.corners[0].vertexIndex];
+        const std::optional<ScreenVertex>& b = projected[triangle.corners[1].vertexIndex];
+        const std::optional<ScreenVertex>& c = projected[triangle.corners[2].vertexIndex];
+
+        if (!a || !b || !c) {
+            continue;
+        }
+        if (TriangleRasterizer::signedArea2(*a, *b, *c) >= 0.0f) {
+            continue;
+        }
+
+        const PixelColor color = colors[triangle.corners[0].normalIndex % colors.size()];
+        TriangleRasterizer::fillTriangle(canvas, *a, *b, *c, color);
+
+
     }
 }

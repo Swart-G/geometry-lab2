@@ -3,11 +3,14 @@
 #include <thread>
 
 #include "geometry/mesh.hpp"
+#include "geometry/triangle.hpp"
+
 #include "math/Mat4.hpp"
+
 #include "render/Canvas.hpp"
 #include "render/VulkanPresenter.hpp"
 #include "render/Renderer.hpp"
-#include "geometry/triangle.hpp"
+#include "render/TriangleRasterizer.hpp"
 
 int main() {
     VulkanPresenter presenter(500, 500, "Тест");
@@ -85,12 +88,14 @@ int main() {
 
         const Mat4 model = Mat4::rotationXYZ(angle, angle, angle);
 
-        renderer.drawWireFrame(
-            mesh,
-            model,
-            view,
-            projection
-        );
+        // renderer.drawWireFrame(
+        //     mesh,
+        //     model,
+        //     view,
+        //     projection
+        // );
+
+        renderer.drawSolid(mesh, model, view, projection);
 
         if (!presenter.present(canvas)) {
             return 1;

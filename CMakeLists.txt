@@ -11,11 +11,10 @@ add_executable(geometry_lab2
 
         src/render/Canvas.cpp
         src/render/VulkanPresenter.cpp
+        src/render/Renderer.cpp
+        src/render/TriangleRasterizer.cpp
 
         src/main.cpp
-        include/render/ScreenVertex.hpp
-        include/render/Renderer.hpp
-        src/render/Renderer.cpp
 )
 
 target_compile_features(geometry_lab2 PRIVATE cxx_std_20)
