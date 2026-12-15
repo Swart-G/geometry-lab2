@@ -87,56 +87,88 @@ bool passesEdgeTest(const ScreenVertex& start,
     return edge > 0.0f || (edge == 0.0f && topLeft);
 }
 
-void TriangleRasterizer::fillTriangle(Canvas &canvas,
-    const ScreenVertex &a,
-    const ScreenVertex &b,
-    const ScreenVertex &c,
-    PixelColor color,
-    DepthBuffer* depthBuffer) {
+void TriangleRasterizer::fillTriangle(Canvas& canvas, const ScreenVertex& a, const ScreenVertex& b,
+                                      const ScreenVertex& c, PixelColor color, DepthBuffer* depthBuffer) {
+    fillTriangleImpl(canvas, a, b, c, color, nullptr, depthBuffer);
+}
+
+void TriangleRasterizer::fillTriangleInterpolated(Canvas& canvas, const ScreenVertex& a, const ScreenVertex& b,
+                                                  const ScreenVertex& c, const std::array<Color, 3>& vertexColors,
+                                                  DepthBuffer* depthBuffer) {
+    fillTriangleImpl(canvas, a, b, c, PixelColor{}, &vertexColors, depthBuffer);
+}
+
+void TriangleRasterizer::fillTriangleImpl(Canvas& canvas, const ScreenVertex& a, const ScreenVertex& b,
+                                          const ScreenVertex& c, PixelColor color,
+                                          const std::array<Color, 3>* vertexColors, DepthBuffer* depthBuffer) {
     const float area = signedArea2(a, b, c);
-    if (area == 0.0f) {
+    if (area == 0.0f)
+    {
         return;
     }
 
     const ScreenVertex& secondVertex = area > 0.0f ? b : c;
     const ScreenVertex& thirdVertex = area > 0.0f ? c : b;
-
     const std::optional<BoundingBox> bounds = boundingBox(a, b, c, canvas);
-    if (!bounds) {
+    if (!bounds)
+    {
         return;
     }
 
-    for (int y = bounds->minY; y <= bounds->maxY; y++) {
-        for (int x = bounds->minX; x <= bounds->maxX; x++) {
-            const ScreenVertex sample{
-                static_cast<float>(x),
-                static_cast<float>(y),
-                0.0f
-            };
+    for (int y = bounds->minY; y <= bounds->maxY; ++y)
+    {
+        for (int x = bounds->minX; x <= bounds->maxX; ++x)
+        {
+            const ScreenVertex sample{static_cast<float>(x), static_cast<float>(y), 0.0f};
 
-            if (!passesEdgeTest(a, secondVertex, sample) ||
-                !passesEdgeTest(secondVertex, thirdVertex, sample) ||
-                !passesEdgeTest(thirdVertex, a, sample)) {
+            if (!passesEdgeTest(a, secondVertex, sample) || !passesEdgeTest(secondVertex, thirdVertex, sample) ||
+                !passesEdgeTest(thirdVertex, a, sample))
+            {
                 continue;
             }
-
             const PixelPoint point(x, y);
-            if (depthBuffer != nullptr) {
-                const std::optional<Barycentric> weights = barycentric(a, b, c, sample);
+            PixelColor pixelColor = color;
 
-                if (!weights) {
+            if (depthBuffer != nullptr || vertexColors != nullptr)
+            {
+                const std::optional<Barycentric> weights = barycentric(a, b, c, sample);
+                if (!weights)
+                {
                     continue;
                 }
 
-                const float depth = weights->a * a.depth +
-                                    weights->b * b.depth +
-                                    weights->c * c.depth;
-                if (!depthBuffer->testAndSet(point, depth)) {
-                    continue;
+                Barycentric colorWeights = *weights;
+                if (vertexColors != nullptr) {
+                    const float weightedA = weights->a * a.inverseW;
+                    const float weightedB = weights->b * b.inverseW;
+                    const float weightedC = weights->c * c.inverseW;
+                    const float sum = weightedA + weightedB + weightedC;
+                    if (!std::isfinite(sum) || sum <= 0.0f) {
+                        continue;
+                    }
+
+                    colorWeights = {weightedA / sum, weightedB / sum, weightedC / sum};
+                }
+
+                if (depthBuffer != nullptr)
+                {
+                    const float depth = weights->a * a.depth + weights->b * b.depth + weights->c * c.depth;
+                    if (!depthBuffer->testAndSet(point, depth))
+                    {
+                        continue;
+                    }
+                }
+
+                if (vertexColors != nullptr)
+                {
+                    const std::array<Color, 3>& colors = *vertexColors;
+                    const Color interpolated = colors[0] * colorWeights.a +
+                           colors[1] * colorWeights.b +
+                           colors[2] * colorWeights.c;
+                    pixelColor = interpolated.toPixelColor();
                 }
             }
-
-            canvas.setPixel(point, color);
+            canvas.setPixel(point, pixelColor);
         }
     }
 }

@@ -41,6 +41,7 @@ private:
     VkQueue queue = VK_NULL_HANDLE;
 
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+    VkFormat swapchainFormat = VK_FORMAT_UNDEFINED;
     VkExtent2D swapchainExtent{};
     std::vector<VkImage> swapchainImages;
 

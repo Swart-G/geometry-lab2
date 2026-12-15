@@ -8,6 +8,7 @@
 #include <cstring>
 #include <iostream>
 #include <vector>
+#include <span>
 
 namespace {
     bool checkVk(VkResult result, const char* operation) {
@@ -318,6 +319,7 @@ bool VulkanPresenter::createSwapchain() {
         return false;
             }
     swapchainImages.resize(actualCount);
+    swapchainFormat = surfaceFormat.format;
 
     //----------------------------------------------------
 
@@ -383,10 +385,21 @@ bool VulkanPresenter::present(const Canvas& canvas) const {
 
     static_assert(sizeof(PixelColor) == 4);
 
-    const auto pixels = canvas.pixelsView();
-    std::memcpy(mappedPixels, pixels.data(), pixels.size_bytes());
+    const std::span<const PixelColor> pixels = canvas.pixelsView();
 
+    if (swapchainFormat == VK_FORMAT_B8G8R8A8_SRGB || swapchainFormat == VK_FORMAT_B8G8R8A8_UNORM) {
+        unsigned char* destination = static_cast<unsigned char*>(mappedPixels);
 
+        for (const PixelColor& pixel : pixels) {
+            destination[0] = pixel.b;
+            destination[1] = pixel.g;
+            destination[2] = pixel.r;
+            destination[3] = pixel.a;
+            destination += sizeof(PixelColor);
+        }
+    } else {
+        std::memcpy(mappedPixels, pixels.data(), pixels.size_bytes());
+    }
 
     std::uint32_t imageIndex = 0;
 

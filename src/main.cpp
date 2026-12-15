@@ -65,6 +65,7 @@ int main() {
         mesh.addTriangle(t1);
     }
 
+    mesh.generateSmoothNormals();
 
     const Mat4 view = Mat4::lookAt(
         Vec3(3, 3, -5),
@@ -83,6 +84,7 @@ int main() {
         WireFrame,
         SolidWithCulling,
         SolidTwoSided,
+        SolidGouraud
     };
     RenderMode mode = RenderMode::SolidWithCulling;
 
@@ -99,6 +101,8 @@ int main() {
             mode = RenderMode::SolidWithCulling;
         } else if (presenter.isKeyDown(GLFW_KEY_3)) {
             mode = RenderMode::SolidTwoSided;
+        } else if (presenter.isKeyDown(GLFW_KEY_4)) {
+            mode = RenderMode::SolidGouraud;
         }
 
         const Mat4 model = Mat4::rotationXYZ(0.0f, angle, 0.0f);
@@ -106,8 +110,11 @@ int main() {
             renderer.drawWireFrame(mesh, model, view, projection);
         } else {
             renderer.clearDepth();
-            const bool cullBackFace = (mode == RenderMode::SolidWithCulling);
-            renderer.drawSolid(mesh, model, view, projection, cullBackFace);
+            const bool cullBackFace = mode != RenderMode::SolidTwoSided;
+            const Shading shading = mode == RenderMode::SolidGouraud
+                ? Shading::Gouraud
+                : Shading::Flat;
+            renderer.drawSolid(mesh, model, view, projection, cullBackFace, shading);
         }
 
         if (!presenter.present(canvas)) {

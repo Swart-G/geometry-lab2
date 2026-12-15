@@ -1,6 +1,8 @@
 #include "geometry/mesh.hpp"
 
+#include <cmath>
 #include <stdexcept>
+#include <optional>
 
 Mesh::Mesh() = default;
 
@@ -15,13 +17,27 @@ std::uint32_t Mesh::addVertex(const Vec3& vertex) {
 }
 
 std::uint32_t Mesh::addNormal(const Vec3& normal) {
-    const auto it = normalIndices.find(normal);
-    if (it == normalIndices.end()) {
-        normals.push_back(normal);
-        normalIndices[normal] = normals.size() - 1;
-        return normals.size() - 1;
+    const float length = normal.length();
+    if (!std::isfinite(length) || length == 0.0f) {
+        throw std::invalid_argument("Normal must have a finite, non-zero length");
     }
-    return it->second;
+
+    const Vec3 unitNormal = normal / length;
+    const std::unordered_map<Vec3, std::uint32_t, Vec3Hash>::const_iterator existing =
+        normalIndices.find(unitNormal);
+    if (existing != normalIndices.cend()) {
+        return existing->second;
+    }
+
+    const std::uint32_t index = static_cast<std::uint32_t>(normals.size());
+    normals.push_back(unitNormal);
+    try {
+        normalIndices.emplace(unitNormal, index);
+    } catch (...) {
+        normals.pop_back();
+        throw;
+    }
+    return index;
 }
 
 Vec3 Mesh::calculateFaceNormal(const Triangle& triangle) const {
@@ -31,26 +47,33 @@ Vec3 Mesh::calculateFaceNormal(const Triangle& triangle) const {
     return (b-a).cross(c-a);
 }
 
-std::uint32_t Mesh::addTriangle(Triangle& triangle) {
-    for (Corner& corner : triangle.corners) {
+std::uint32_t Mesh::addTriangle(Triangle& triangle, CornerNormals cornerNormals) {
+    const bool keepCornerNormals = cornerNormals == CornerNormals::Provided;
+    for (const Corner& corner : triangle.corners) {
         if (corner.vertexIndex >= vertices.size()) {
             throw std::out_of_range("Vertex index out of range");
         }
+        if (keepCornerNormals && corner.normalIndex >= normals.size()) {
+            throw std::out_of_range("Normal index out of range");
+        }
     }
 
-    Vec3 normal = calculateFaceNormal(triangle);
-    if (normal.length() == 0) {
+    const Vec3 faceNormal = calculateFaceNormal(triangle);
+    if (faceNormal.length() == 0.0f) {
         throw std::invalid_argument("Degenerate triangle");
     }
-    normal = normal.normalized();
 
-    const uint32_t normaIndex = addNormal(normal);
-    for (Corner& corner : triangle.corners) {
-        corner.normalIndex = normaIndex;
+    Triangle storedTriangle = triangle;
+    storedTriangle.faceNormalIndex = addNormal(faceNormal);
+    if (!keepCornerNormals) {
+        for (Corner& corner : storedTriangle.corners) {
+            corner.normalIndex = storedTriangle.faceNormalIndex;
+        }
     }
 
-    triangles.push_back(triangle);
-    return triangles.size() - 1;
+    triangles.push_back(storedTriangle);
+    triangle = storedTriangle;
+    return static_cast<std::uint32_t>(triangles.size() - 1);
 }
 
 Vec3 Mesh::getVertex(const std::uint32_t vertexIndex) const {
@@ -75,4 +98,31 @@ std::size_t Mesh::getNormalCount() const {
 
 std::size_t Mesh::getTriangleCount() const {
     return triangles.size();
+}
+
+void Mesh::generateSmoothNormals() {
+    std::vector<Vec3> normalSums(vertices.size(), Vec3{0.0f, 0.0f, 0.0f});
+
+    for (const Triangle& triangle : triangles) {
+        const Vec3 areaNormal = calculateFaceNormal(triangle);
+        for (const Corner& corner : triangle.corners) {
+            Vec3& sum = normalSums[corner.vertexIndex];
+            sum = sum + areaNormal;
+        }
+    }
+
+    std::vector<std::optional<std::uint32_t>> smoothIndices(vertices.size());
+    for (std::size_t i = 0; i < normalSums.size(); ++i) {
+        const float length = normalSums[i].length();
+        if (std::isfinite(length) && length > 0.0f) {
+            smoothIndices[i] = addNormal(normalSums[i]);
+        }
+    }
+
+    for (Triangle& triangle : triangles) {
+        for (Corner& corner : triangle.corners) {
+            corner.normalIndex =
+                smoothIndices[corner.vertexIndex].value_or(triangle.faceNormalIndex);
+        }
+    }
 }

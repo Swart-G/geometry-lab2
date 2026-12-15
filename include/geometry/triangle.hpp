@@ -11,6 +11,7 @@ struct Corner {
 
 struct Triangle {
     std::array<Corner, 3> corners;
+    std::uint32_t faceNormalIndex = 0;
 };
 
 #endif // GEOMETRY_LAB2_TRIANGLE_HPP

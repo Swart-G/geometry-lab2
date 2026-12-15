@@ -12,8 +12,17 @@ public:
     Mesh();
     virtual ~Mesh() = default;
 
+    enum class CornerNormals {
+        FromFace,
+        Provided
+    };
+
     std::uint32_t addVertex(const Vec3& vertex);
-    std::uint32_t addTriangle(Triangle& triangle);
+    std::uint32_t addNormal(const Vec3& normal);
+    std::uint32_t addTriangle(Triangle& triangle,
+                              CornerNormals cornerNormals = CornerNormals::FromFace);
+    
+    void generateSmoothNormals();
 
     Vec3 getVertex(std::uint32_t vertexIndex) const;
     Vec3 getNormal(std::uint32_t normalIndex) const;
@@ -25,7 +34,6 @@ public:
 
 
 private:
-    std::uint32_t addNormal(const Vec3& normal);
     Vec3 calculateFaceNormal(const Triangle& triangle) const;
 
     std::vector<Triangle> triangles;

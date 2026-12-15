@@ -2,8 +2,10 @@
 #define GEOMETRY_LAB2_RASTERIZER_HPP
 
 #include <optional>
+#include <array>
 
 #include "render/ScreenVertex.hpp"
+#include "render/Color.hpp"
 
 class Canvas;
 class DepthBuffer;
@@ -44,6 +46,18 @@ public:
         PixelColor color,
         DepthBuffer* depthBuffer = nullptr);
 
+    static void fillTriangleInterpolated(
+        Canvas& canvas, const ScreenVertex& a,
+        const ScreenVertex& b, const ScreenVertex& c,
+        const std::array<Color, 3>& vertexColors,
+        DepthBuffer* depthBuffer = nullptr);
+
+private:
+    static void fillTriangleImpl(
+        Canvas& canvas, const ScreenVertex& a,
+        const ScreenVertex& b, const ScreenVertex& c,
+        PixelColor color, const std::array<Color, 3>* vertexColors,
+        DepthBuffer* depthBuffer);
 };
 
 #endif //GEOMETRY_LAB2_RASTERIZER_HPP
