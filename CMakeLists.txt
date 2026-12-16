@@ -4,16 +4,16 @@ cmake_minimum_required(VERSION 4.4)
 project(geometry_lab2 LANGUAGES CXX)
 
 add_executable(geometry_lab2
-        src/math/Vec3.cpp
         src/math/Mat4.cpp
+        src/math/Vec3.cpp
 
         src/geometry/mesh.cpp
         src/geometry/PlyLoader.cpp
+        src/geometry/MeshGenerators.cpp
 
         src/render/Canvas.cpp
         src/render/VulkanPresenter.cpp
         src/render/Renderer.cpp
-        src/render/TriangleRasterizer.cpp
         src/render/DepthBuffer.cpp
 
         src/main.cpp

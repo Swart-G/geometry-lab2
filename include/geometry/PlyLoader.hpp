@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "geometry/mesh.hpp"
 #include "math/Vec3.hpp"
 #include "render/Color.hpp"
 
@@ -22,6 +23,7 @@ struct PlyModel {
 class PlyLoader {
 public:
     static PlyModel load(const std::string& path);
+    static Mesh loadMesh(const std::string& path);
 };
 
 #endif // GEOMETRY_LAB2_PLYLOADER_HPP

@@ -219,3 +219,66 @@ PlyModel PlyLoader::load(const std::string& path) {
 
     return model;
 }
+
+Mesh PlyLoader::loadMesh(const std::string& path) {
+    const PlyModel model = load(path);
+    Mesh mesh;
+    Vec3 lower = model.vertices.front().position;
+    Vec3 upper = lower;
+    for (const PlyVertex& vertex : model.vertices) {
+        lower.x = std::min(lower.x, vertex.position.x);
+        lower.y = std::min(lower.y, vertex.position.y);
+        lower.z = std::min(lower.z, vertex.position.z);
+        upper.x = std::max(upper.x, vertex.position.x);
+        upper.y = std::max(upper.y, vertex.position.y);
+        upper.z = std::max(upper.z, vertex.position.z);
+    }
+
+    const double width = static_cast<double>(upper.x) - lower.x;
+    const double height = static_cast<double>(upper.y) - lower.y;
+    const double depth = static_cast<double>(upper.z) - lower.z;
+    const double extent = std::max({width, height, depth});
+    if (extent <= 0.0) {
+        throw std::runtime_error("PLY model has zero size");
+    }
+
+    const std::array<double, 3> center{
+        lower.x + width * 0.5, lower.y + height * 0.5, lower.z + depth * 0.5
+    };
+    const double scale = 2.0 / extent;
+    std::vector<std::uint32_t> indices;
+    indices.reserve(model.vertices.size());
+    for (const PlyVertex& vertex : model.vertices) {
+        indices.push_back(mesh.addVertex({
+            static_cast<float>((vertex.position.x - center[0]) * scale),
+            static_cast<float>((vertex.position.y - center[1]) * scale),
+            static_cast<float>((vertex.position.z - center[2]) * scale)
+        }));
+    }
+
+    for (const std::array<std::uint32_t, 3>& face : model.triangles) {
+        const Vec3 a = mesh.getVertex(indices[face[0]]);
+        const Vec3 b = mesh.getVertex(indices[face[1]]);
+        const Vec3 c = mesh.getVertex(indices[face[2]]);
+        if ((b - a).cross(c - a).length() == 0.0f) {
+            continue;
+        }
+        Triangle triangle{};
+        triangle.corners = {
+            Corner{indices[face[0]], 0},
+            Corner{indices[face[1]], 0},
+            Corner{indices[face[2]], 0}
+        };
+        triangle.colors = {model.vertices[face[0]].color,
+                           model.vertices[face[1]].color,
+                           model.vertices[face[2]].color};
+        mesh.addTriangle(triangle);
+    }
+
+    if (mesh.getTriangleCount() == 0) {
+        throw std::runtime_error("PLY model has no non-degenerate triangles");
+    }
+
+    mesh.generateSmoothNormals();
+    return mesh;
+}
