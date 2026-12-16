@@ -259,49 +259,53 @@ void Renderer::drawSolid(const Mesh& mesh, const Mat4& model, const Mat4& view, 
         for (std::size_t j = 0; j < input.size(); ++j) {
             const Corner& corner = triangle.corners[j];
             input[j] = clipVertices[corner.vertexIndex];
+            Material cornerMaterial = material;
+            if (triangle.colors) {
+                cornerMaterial.baseColor = (*triangle.colors)[j];
+            }
+            input[j].color = cornerMaterial.baseColor;
             if (gouraud || phong) {
                 input[j].normal = transformNormal(mesh.getNormal(corner.normalIndex), model);
                 if (gouraud) {
-                    input[j].color = shadeNormal(input[j].normal, material, light, ambientIntensity);
+                    input[j].color = shadeNormal(input[j].normal, cornerMaterial, light, ambientIntensity);
                 }
             }
         }
 
-        std::vector<ClipVertex> polygon = clipAgainstPlane(input, ClipPlane::Near);
-        std::array<ClipPlane, 5> remainingPlanes{
-            ClipPlane::Right,
-            ClipPlane::Left,
-            ClipPlane::Top,
-            ClipPlane::Bottom,
-            ClipPlane::Far
-        };
-
-        for (const ClipPlane plane : remainingPlanes) {
-            if (polygon.size() < 3) {
-                break;
+        std::vector<ClipVertex> clipped;
+        std::span<const ClipVertex> polygon = input;
+        if (!std::ranges::all_of(input, canProject)) {
+            constexpr std::array<ClipPlane, 6> planes{
+                ClipPlane::Near, ClipPlane::Right, ClipPlane::Left,
+                ClipPlane::Top, ClipPlane::Bottom, ClipPlane::Far
+            };
+            for (const ClipPlane plane : planes) {
+                clipped = clipAgainstPlane(polygon, plane);
+                polygon = clipped;
+                if (polygon.size() < 3) {
+                    break;
+                }
             }
-            polygon = clipAgainstPlane(polygon, plane);
-        }
-
-        if (polygon.size() < 3 || !std::ranges::all_of(polygon, canProject)) {
-            continue;
-        }
-
-        std::vector<ScreenVertex> screenVertices;
-        screenVertices.reserve(polygon.size());
-        for (const ClipVertex& vertex : polygon) {
-            screenVertices.push_back(clipToScreen(vertex));
+            if (polygon.size() < 3 || !std::ranges::all_of(polygon, canProject)) {
+                continue;
+            }
         }
 
         const Vec3 faceNormal = gouraud ? Vec3{} : transformNormal(mesh.getNormal(normalIndex), model);
-        const PixelColor color = shading == Shading::Flat
-            ? shadeNormal(faceNormal, material, light, ambientIntensity).toPixelColor()
-            : PixelColor{};
+        PixelColor color{};
+        if (shading == Shading::Flat) {
+            Material faceMaterial = material;
+            if (triangle.colors) {
+                const std::array<Color, 3>& colors = *triangle.colors;
+                faceMaterial.baseColor = (colors[0] + colors[1] + colors[2]) * (1.0f / 3.0f);
+            }
+            color = shadeNormal(faceNormal, faceMaterial, light, ambientIntensity).toPixelColor();
+        }
 
-        const ScreenVertex& a = screenVertices[0];
-        for (std::size_t j = 1; j + 1 < screenVertices.size(); ++j) {
-            const ScreenVertex& b = screenVertices[j];
-            const ScreenVertex& c = screenVertices[j + 1];
+        const ScreenVertex a = clipToScreen(polygon[0]);
+        for (std::size_t j = 1; j + 1 < polygon.size(); ++j) {
+            const ScreenVertex b = clipToScreen(polygon[j]);
+            const ScreenVertex c = clipToScreen(polygon[j + 1]);
 
             if (cullBackFaces && TriangleRasterizer::signedArea2(a, b, c) >= 0.0f) {
                 continue;
@@ -325,15 +329,21 @@ void Renderer::drawSolid(const Mesh& mesh, const Mat4& model, const Mat4& view, 
                         const Vec3 unitNormal = std::isfinite(length) && length > 0.0f
                             ? normal / length
                             : faceNormal;
+                        Material pixelMaterial = material;
+                        if (triangle.colors) {
+                            pixelMaterial.baseColor = polygon[0].color * weights.a +
+                                                      polygon[j].color * weights.b +
+                                                      polygon[j + 1].color * weights.c;
+                        }
                         if (!withSpecular) {
-                            return shadeNormal(unitNormal, material, light, ambientIntensity).toPixelColor();
+                            return shadeNormal(unitNormal, pixelMaterial, light, ambientIntensity).toPixelColor();
                         }
 
                         const Vec3 worldPosition = polygon[0].worldPosition * weights.a +
                                                    polygon[j].worldPosition * weights.b +
                                                    polygon[j + 1].worldPosition * weights.c;
                         return shadeBlinnPhong(unitNormal, worldPosition, *cameraPosition,
-                                               material, light, ambientIntensity).toPixelColor();
+                                               pixelMaterial, light, ambientIntensity).toPixelColor();
                     }, &depthBuffer);
             } else {
                 TriangleRasterizer::fillTriangle(canvas, a, b, c, color, &depthBuffer);

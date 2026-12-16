@@ -8,6 +8,7 @@ add_executable(geometry_lab2
         src/math/Mat4.cpp
 
         src/geometry/mesh.cpp
+        src/geometry/PlyLoader.cpp
 
         src/render/Canvas.cpp
         src/render/VulkanPresenter.cpp
@@ -16,10 +17,12 @@ add_executable(geometry_lab2
         src/render/DepthBuffer.cpp
 
         src/main.cpp
-        include/render/ClipVertex.hpp
 )
 
 target_compile_features(geometry_lab2 PRIVATE cxx_std_20)
+target_compile_definitions(geometry_lab2 PRIVATE
+        "GEOMETRY_LAB2_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\""
+)
 
 find_package(glfw3 REQUIRED)
 find_package(Vulkan REQUIRED)
