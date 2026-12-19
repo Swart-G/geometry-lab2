@@ -148,7 +148,7 @@ int main() {
 
     float angleX = 0.0f, angleY = 0.0f, angleZ = 0.0f;
     Vec3 cameraPosition{-4.0f, 4.0f, -4.0f};
-    float camAngleX = -35.0f, camAngleZ = 45.0f;
+    float camAngleX = -35.0f, camAngleY = 45.0f;
     const Vec3 worldUp(0.0f, 1.0f, 0.0f );
     const float velocity = 0.1f;
 
@@ -159,7 +159,7 @@ int main() {
         }
 
         camAngleX = std::clamp(camAngleX, -85.0f, 85.0f);
-        const Vec3 forward = getForwardVector(camAngleX, camAngleZ);
+        const Vec3 forward = getForwardVector(camAngleX, camAngleY);
         const Vec3 right = forward.cross(worldUp).normalized();
 
         const RenderMode previousMode = mode;
@@ -181,8 +181,8 @@ int main() {
 
         if (presenter.isKeyDown(GLFW_KEY_UP)) camAngleX += 1.0f;
         if (presenter.isKeyDown(GLFW_KEY_DOWN)) camAngleX -= 1.0f;
-        if (presenter.isKeyDown(GLFW_KEY_LEFT)) camAngleZ -= 1.0f;
-        if (presenter.isKeyDown(GLFW_KEY_RIGHT)) camAngleZ += 1.0f;
+        if (presenter.isKeyDown(GLFW_KEY_LEFT)) camAngleY -= 1.0f;
+        if (presenter.isKeyDown(GLFW_KEY_RIGHT)) camAngleY += 1.0f;
 
         if (presenter.isKeyDown(GLFW_KEY_W)) cameraPosition = cameraPosition + forward * velocity;
         if (presenter.isKeyDown(GLFW_KEY_S)) cameraPosition = cameraPosition - forward * velocity;
@@ -222,6 +222,7 @@ int main() {
         angleX = std::fmod(angleX, 360.0f);
         angleY = std::fmod(angleY, 360.0f);
         angleZ = std::fmod(angleZ, 360.0f);
+        camAngleY = std::fmod(camAngleY, 360.0f);
     }
 
 }
